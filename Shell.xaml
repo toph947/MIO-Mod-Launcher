@@ -100,7 +100,7 @@
       <Image Name="Brand" Width="44" Height="44"/>
       <StackPanel Margin="14,0,0,0">
         <TextBlock FontSize="21" Foreground="White" FontWeight="SemiBold">MIO 模组启动器</TextBlock>
-        <TextBlock FontFamily="Segoe UI" FontSize="12" Foreground="#AED5CF" Margin="1,3,0,0">MEMORIES IN ORBIT   /   v0.1.0</TextBlock>
+        <TextBlock FontFamily="Segoe UI" FontSize="12" Foreground="#AED5CF" Margin="1,3,0,0">MEMORIES IN ORBIT   /   v0.2.0-preview.1</TextBlock>
       </StackPanel>
     </StackPanel>
     <Button Name="Help" HorizontalAlignment="Right" Margin="0,0,22,0" BorderBrush="#485CC3B4"
@@ -110,8 +110,8 @@
     <Grid>
       <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="33"/></Grid.RowDefinitions>
       <DockPanel LastChildFill="True">
-        <Button DockPanel.Dock="Right" Name="Refresh" Width="36" Padding="0" Margin="8,0,0,0" ToolTip="重新检测（F5）"
-                AutomationProperties.Name="重新检测"/>
+        <Button DockPanel.Dock="Right" Name="Refresh" Width="36" Padding="0" Margin="8,0,0,0" ToolTip="检查模组更新并重新检测游戏（F5）"
+                AutomationProperties.Name="检查模组更新"/>
         <Button DockPanel.Dock="Right" Name="Locate" Content="选择游戏"/>
         <Image Name="Drive" Width="17" Height="17" Margin="0,0,9,0"/>
         <TextBlock Name="Location" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,14,0"/>
@@ -132,7 +132,11 @@
         <Button Name="Mine" Style="{StaticResource Tab}" Content="已安装"/>
       </Border>
     </StackPanel>
-    <TextBlock Name="Count" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="#586F75" Margin="0,4,0,0"/>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,4,0,0">
+      <TextBlock Name="FeedStatus" Foreground="#586F75" Text="内置清单"/>
+      <TextBlock Foreground="#8BA3A6" Text="   ·   "/>
+      <TextBlock Name="Count" Foreground="#586F75"/>
+    </StackPanel>
   </Grid>
   <Border Grid.Row="3" Margin="22,0,22,16" CornerRadius="10" Background="White" BorderBrush="#DFE8E8" BorderThickness="1">
     <Grid>
@@ -140,7 +144,7 @@
       <Border Name="ListHeader" Background="#EDF3F3" CornerRadius="10,10,0,0" Padding="18,0,18,0" TextElement.FontSize="12" TextElement.Foreground="#597176">
         <Grid VerticalAlignment="Center">
           <Grid.ColumnDefinitions>
-            <ColumnDefinition/><ColumnDefinition Width="132"/><ColumnDefinition Width="98"/><ColumnDefinition Width="107"/>
+            <ColumnDefinition/><ColumnDefinition Width="134"/><ColumnDefinition Width="84"/><ColumnDefinition Width="152"/>
           </Grid.ColumnDefinitions>
           <TextBlock Text="模组"/>
           <TextBlock Grid.Column="1" Text="作者与版本"/>
@@ -164,8 +168,8 @@
       <DockPanel Margin="24,16">
         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
           <Button Name="Cancel" Visibility="Collapsed" Height="38" Content="取消下载" Margin="0,0,10,0"/>
-          <Button Name="Vanilla" Height="41" Width="116" Content="原版启动" ToolTip="仅本次跳过 MIO Mod Loader，不卸载模组。"/>
-          <Button Name="Launch" Height="41" Width="148" Style="{StaticResource Action}" Margin="10,0,0,0" Content="启动游戏"/>
+          <Button Name="Vanilla" Height="41" Width="116" Content="原版启动" AutomationProperties.Name="原版启动" ToolTip="仅本次跳过 MIO Mod Loader，不卸载模组。"/>
+          <Button Name="Launch" Height="41" Width="148" Style="{StaticResource Action}" Margin="10,0,0,0" Content="启动游戏" AutomationProperties.Name="启动游戏"/>
         </StackPanel>
         <TextBlock Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,2,18,2" Foreground="#465E65"/>
       </DockPanel>

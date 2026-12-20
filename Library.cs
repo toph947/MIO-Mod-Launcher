@@ -70,6 +70,11 @@ namespace MioLauncher
         internal const string On = "mod.json", Off = "mod.json.mio-disabled";
         internal readonly string Root;
         internal readonly Dictionary<Mod, ModState> States = new Dictionary<Mod, ModState>();
+        internal readonly Dictionary<Mod, Mod> Versions = new Dictionary<Mod, Mod>();
+        internal readonly Dictionary<Mod, Backup[]> Backups = new Dictionary<Mod, Backup[]>();
+        internal bool Outdated(Mod latest) => Versions.TryGetValue(latest, out var installed) &&
+            installed.Version != latest.Version;
+        internal int UpdatesAvailable => Versions.Keys.Count(Outdated);
         internal readonly List<Manifest> External = new List<Manifest>();
         readonly List<Manifest> manifests = new List<Manifest>();
         internal bool Game, Net, Running, Loader, Api, ProxySafe;
@@ -117,6 +122,12 @@ namespace MioLauncher
                 return;
             }
             Game = true;
+            string recovery = Updates.RecoverPending(Root);
+            if (recovery != null)
+            {
+                Problem = recovery;
+                return;
+            }
             string proxy = Paths.At(Root, Catalog.Proxy);
             ProxySafe = !Directory.Exists(proxy) && (!File.Exists(proxy) || Downloads.Matches(proxy, Catalog.LoaderFiles[Catalog.Proxy]));
             Loader = CheckRequired(Root, Catalog.LoaderFiles, Catalog.LoaderDir);
@@ -159,13 +170,17 @@ namespace MioLauncher
             foreach (var mod in Catalog.Mods)
             {
                 string dir = Paths.At(mods, mod.Folder);
+                Backups[mod] = Updates.List(Root, mod);
                 var matches = manifests.Where(m => Same(m.Id, mod.Id)).ToArray();
                 if (!File.Exists(dir) && !Directory.Exists(dir) && matches.Length == 0) continue;
                 States[mod] = ModState.External;
                 if (matches.Length != 1 || !Same(matches[0].Folder, mod.Folder)) continue;
                 var item = matches[0];
-                if (!Downloads.Matches(Paths.At(dir, mod.Main), mod.Files[mod.Main]) ||
-                    !Downloads.Matches(Paths.At(dir, item.Disabled ? Off : On), mod.Files[On])) continue;
+                var installed = Catalog.Active.Versions(mod).FirstOrDefault(candidate =>
+                    Downloads.Matches(Paths.At(dir, candidate.Main), candidate.Files[candidate.Main]) &&
+                    Downloads.Matches(Paths.At(dir, item.Disabled ? Off : On), candidate.Files[On]));
+                if (installed == null) continue;
+                Versions[mod] = installed;
                 States[mod] = item.Disabled ? ModState.Disabled : ModState.Enabled;
                 External.Remove(item);
             }

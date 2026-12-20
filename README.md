@@ -2,7 +2,7 @@
 
 在一个窗口里给《MIO: Memories in Orbit》安装模组、补齐前置、切换模组开关和启动游戏。此项目由玩家维护，与游戏开发商及发行商无关。
 
-**[下载启动器预览版](https://github.com/toph947/MIO-Mod-Launcher/releases/tag/v0.1.0-preview.1)** · Windows x64 · 适配 Steam 版 `r21756`（Build `22054367`）
+**[下载启动器 v0.2.0-preview.1](https://github.com/toph947/MIO-Mod-Launcher/releases/download/v0.2.0-preview.1/MioModLauncher.exe)** · [发布页与 SHA256SUMS](https://github.com/toph947/MIO-Mod-Launcher/releases/tag/v0.2.0-preview.1) · Windows x64 · 适配 Steam 版 `r21756`（Build `22054367`）
 
 ![模组库预览，展示安装、启用与停用三种操作](docs/preview.png)
 
@@ -25,7 +25,7 @@
 | [触须配色](https://thunderstore.io/c/mio-memories-in-orbit/p/InterestedSC2/ColorMio/) | 1.0.2 | 调整角色触须颜色。 |
 | [战斗调整](https://thunderstore.io/c/mio-memories-in-orbit/p/Etacam/CombatTweaks/) | 0.0.5 | 默认关闭所有选项，进入游戏的模组菜单开启。 |
 
-此预览版采用固定的下载清单。加入新模组或更新版本需要重新核对兼容性并发布新版启动器。五款模组的实际游戏效果及组合兼容性还需玩家验证。
+启动器启动时会从 GitHub 的[远程清单](catalog/v1.json)检查版本。清单只允许追加更高版本，并校验已发布历史，后续更新模组无需重新下载启动器。首次同步失败会继续使用内置或上次保存的清单，未成功持久化的新版本不会进入安装列表。
 
 ## 兼容性与恢复
 
@@ -34,6 +34,8 @@
 - 下载时校验 SHA-256，微软安装程序使用 SHA-512。只安装清单中指定的文件，跳过压缩包中的脚本。启动器和仓库均不附带游戏、第三方模组和运行库。
 - 检测到未知 `winhttp.dll`、同名不同版本、重复 ID 或损坏清单时，按提示检查原安装。未经核对的模组只列出，不自动覆盖。游戏更新后若提示未适配，请通过 Steam 启动游戏。
 - **停用** 将对应目录内的 `mod.json` 改名为 `mod.json.mio-disabled`，**启用** 恢复原名。启动器不删除模组设置或存档。**原版启动** 使用该 Loader 的 `--vanilla` 参数，仅这一次跳过加载。
+- 发现新版时，在模组行右侧点 **更新**。升级前会把当前模组目录移动到游戏目录的 `.mio-backups\<模组名>`，保留启用或停用状态、用户配置和自行添加的文件。更新失败会自动撤回。点 **回退** 可从本机备份恢复，回退只处理模组目录，不改游戏存档或 `modconfig`。同名的 `README`、发行说明等文件以你当前目录中的版本为准，不会用包内副本覆盖手工修改。
+- 如果启动器在目录切换中被强制结束，下次启动会先处理 `.mio-update.pending`。现场不明确时会阻止带模组启动并保留文件，避免把未完成的切换当成新安装。
 - 下载中按 `Esc` 取消，按 `F5` 重新检查。普通安装失败会尝试撤回本次新文件。系统运行库安装和断电等强制中断不在回滚范围内。若有文件被其他程序改动或占用，请按错误提示检查。
 - 记住的游戏目录和下载缓存保存在 `%LOCALAPPDATA%\MioModLauncher`。删除启动器不会卸载已经放入游戏目录的模组。
 
@@ -54,6 +56,15 @@ Windows x64 需要 .NET SDK 8 或以上及 .NET Framework 4.8 Targeting Pack。�
 
 集成检查只读本机安装，复制 `mio.exe` 到独立测试目录，下载并安装清单内的包，检查启停、修复、冲突和启动参数。检查结束后删除测试目录，保留下载缓存。不会运行游戏或模组。
 
-`Catalog.cs` 维护版本和哈希。`Detection.cs` 识别 Steam、游戏进程和运行库。`Downloads.cs` 处理受限下载。`Library.cs` 和 `Installer.cs` 负责状态、校验与落盘。`Launcher.cs` 和 `Shell.xaml` 定义界面。
+`Catalog.cs` 维护前置常量和内置种子。`catalog/v1.json` 维护远程版本历史，`Feed.cs` 验证清单增量和 SemVer。`Detection.cs` 识别 Steam、游戏进程和运行库。`Downloads.cs` 处理受限下载。`Library.cs`、`Installer.cs` 和 `Updates.cs` 负责状态、校验、备份与回退。`Launcher.cs` 和 `Shell.xaml` 定义界面。
+
+维护者发布新的原生地图传送玩家包时，先在仓库根目录预览清单变更，确认官方 ZIP、GitHub 标签和独立 SHA-256 后再写入：
+
+```powershell
+pwsh -File .\tools\Add-TeleportRelease.ps1 -ZipPath .\NativeMapTeleport-<版本>.zip
+pwsh -File .\tools\Add-TeleportRelease.ps1 -ZipPath .\NativeMapTeleport-<版本>.zip -ExpectedZipSha256 <SHA256> -Write
+```
+
+工具要求 PowerShell 7.3 或更高版本，只静态读取 ZIP，不执行包内脚本。它会验证 DLL 内嵌的兼容表、`mod.json`、文件清单和 Steam `r21756` 前置哈希，保留历史版本并原子更新 `catalog/v1.json`。写入后提交清单即可让启动器在下次同步时发现版本。
 
 图标来自 [Lucide](https://github.com/lucide-icons/lucide)，详见 [图标授权](icons/LICENSE.txt)。`tools/icons.cjs` 仅用于重新生成图标。第三方项目由各自作者维护，授权和使用条件以各自发布页为准。

@@ -75,7 +75,7 @@ namespace MioLauncher
                 AutomaticDecompression = DecompressionMethods.None
             };
             var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("MIO-Mod-Launcher/0.1.0");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MIO-Mod-Launcher/0.2.0");
             return client;
         }
 
@@ -101,7 +101,7 @@ namespace MioLauncher
 
             try
             {
-                DirectoryInfo directory = Directory.CreateDirectory(cacheDirectory);
+                DirectoryInfo directory = Directory.CreateDirectory(Paths.Check(cacheDirectory));
                 if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
                     throw Error(asset, "下载缓存目录是重解析点，无法写入。");
 

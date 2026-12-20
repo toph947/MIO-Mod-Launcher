@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,6 +13,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -20,8 +22,8 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("MIO 模组启动器")]
 [assembly: AssemblyProduct("MIO Mod Launcher")]
-[assembly: AssemblyVersion("0.1.0.0")]
-[assembly: AssemblyInformationalVersion("0.1.0-preview.1")]
+[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyInformationalVersion("0.2.0-preview.1")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace MioLauncher
@@ -33,6 +35,7 @@ namespace MioLauncher
             "MioModLauncher");
         static readonly string SavedGame = Path.Combine(Home, "game-path.txt");
         static readonly string Cache = Path.Combine(Home, "cache");
+        static readonly string SavedFeed = Path.Combine(Home, "catalog-v1.bin");
         static readonly Dictionary<string, BitmapImage> Images = new Dictionary<string, BitmapImage>();
         static readonly Brush Teal = Paint("#096E64"), Ink = Paint("#1B353B"), Muted = Paint("#526B72"),
             Warning = Paint("#944B17"), Pale = Paint("#E8F6F2");
@@ -41,11 +44,11 @@ namespace MioLauncher
         readonly StackPanel rows;
         readonly DispatcherTimer monitor = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         Library library;
-        bool installedOnly, busy;
+        bool installedOnly, busy, choosing;
         CancellationTokenSource pending;
 
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             try
             {
@@ -57,6 +60,7 @@ namespace MioLauncher
                 }
                 var app = new Application();
                 var shell = new Launcher();
+                if (args.Contains("--left-monitor")) shell.OnLeftMonitor();
                 app.Run(shell.window);
                 GC.KeepAlive(single);
             }
@@ -65,6 +69,24 @@ namespace MioLauncher
                 MessageBox.Show("启动器遇到问题。\n" + ex.GetBaseException().Message, Title,
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
+        }
+
+        [DllImport("user32.dll")]
+        static extern bool SetWindowPos(IntPtr handle, IntPtr after, int x, int y, int width, int height, uint flags);
+        void OnLeftMonitor()
+        {
+            var display = System.Windows.Forms.Screen.AllScreens.OrderBy(s => s.Bounds.Left).First().WorkingArea;
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.SourceInitialized += (_, __) =>
+            {
+                const uint noSizeOrFocus = 0x0001 | 0x0004 | 0x0010;
+                var handle = new WindowInteropHelper(window).Handle;
+                SetWindowPos(handle, IntPtr.Zero, display.Left + 12, display.Top + 12, 0, 0, noSizeOrFocus);
+                var scale = VisualTreeHelper.GetDpi(window);
+                int x = display.Left + Math.Max(0, (display.Width - (int)(window.Width * scale.DpiScaleX)) / 2);
+                int y = display.Top + Math.Max(0, (display.Height - (int)(window.Height * scale.DpiScaleY)) / 2);
+                SetWindowPos(handle, IntPtr.Zero, x, y, 0, 0, noSizeOrFocus);
+            };
         }
 
         internal Launcher()
@@ -96,7 +118,7 @@ namespace MioLauncher
             };
             Button("Help").Click += (_, __) => Help();
             Button("Locate").Click += async (_, __) => await Locate();
-            Button("Refresh").Click += async (_, __) => await Reload();
+            Button("Refresh").Click += async (_, __) => await Reload(sync: true);
             Button("Browse").Click += (_, __) => SelectTab(false);
             Button("Mine").Click += (_, __) => SelectTab(true);
             Button("Explore").Click += (_, __) => SelectTab(false);
@@ -106,7 +128,7 @@ namespace MioLauncher
             Button("Launch").Click += async (_, __) => await Start(false);
             window.PreviewKeyDown += async (_, e) =>
             {
-                if (e.Key == Key.F5 && !busy) await Reload();
+                if (e.Key == Key.F5 && !busy) await Reload(sync: true);
                 else if (e.Key == Key.Escape) Cancel();
             };
             window.Closing += (_, e) =>
@@ -118,11 +140,11 @@ namespace MioLauncher
             };
             monitor.Tick += async (_, __) =>
             {
-                if (!busy && library != null && library.Running != Detection.Running()) await Reload();
+                if (!busy && !choosing && library != null && library.Running != Detection.Running()) await Reload();
             };
             window.Loaded += async (_, __) =>
             {
-                await Reload();
+                await Reload(sync: true);
                 monitor.Start();
             };
         }
@@ -196,14 +218,80 @@ namespace MioLauncher
             return Detection.FindGame();
         }
 
-        async Task Reload(string selected = null, string message = null, bool warning = false)
+        async Task Sync(CancellationToken token)
+        {
+            var label = Get<TextBlock>("FeedStatus");
+            label.Text = "正在检查模组更新…";
+            label.Foreground = Muted;
+            string result;
+            try
+            {
+                var cached = await Task.Run(() => FeedCache.ReadCache(SavedFeed));
+                if (cached != null) Catalog.Activate(cached);
+                var feed = await Task.Run(() => Feed.FetchAsync(token), token);
+                if (feed.Revision > Catalog.Active.Revision)
+                {
+                    try
+                    {
+                        await Task.Run(() => FeedCache.SaveCache(SavedFeed, feed), token);
+                        var persisted = await Task.Run(() => FeedCache.ReadCache(SavedFeed), token);
+                        if (persisted == null || persisted.Revision != feed.Revision ||
+                            !Catalog.Activate(persisted))
+                            throw new InvalidDataException("远程清单未能安全保存，仍使用当前清单。");
+                        result = "清单已同步";
+                        label.Foreground = Teal;
+                        label.ToolTip = $"GitHub · 修订 {persisted.Revision} · F5 重新检测";
+                    }
+                    catch (Exception e) when (!(e is OperationCanceledException))
+                    {
+                        result = "使用现有清单";
+                        label.ToolTip = "远程清单未持久化，未启用其中的新版本。" + e.Message;
+                        label.Foreground = Warning;
+                    }
+                }
+                else if (Catalog.Activate(feed))
+                {
+                    result = "清单已同步";
+                    label.Foreground = Teal;
+                    label.ToolTip = $"GitHub · 修订 {Catalog.Active.Revision} · F5 重新检测";
+                }
+                else
+                {
+                    result = "使用现有清单";
+                    label.ToolTip = "已拒绝过期清单或历史版本变动。";
+                    label.Foreground = Warning;
+                }
+            }
+            catch (Exception e)
+            {
+                result = Catalog.Active == Feed.Bundled ? "使用内置清单" : "使用上次清单";
+                label.ToolTip = (token.IsCancellationRequested ? "已跳过同步。" : e.Message) + "  按 F5 重试。";
+                label.Foreground = Warning;
+            }
+            label.Text = result;
+        }
+
+        async Task Reload(string selected = null, string message = null, bool warning = false, bool sync = false)
         {
             if (busy) return;
             string keep = selected ?? library?.Root;
+            using var source = new CancellationTokenSource();
+            if (sync) pending = source;
             SetBusy(true, "正在检查游戏目录和前置…");
             Library result;
-            try { result = await Task.Run(() => Library.Inspect(DetectGame(keep))); }
+            try
+            {
+                if (sync)
+                {
+                    Button("Cancel").Content = "跳过检查";
+                    Status("正在从 GitHub 检查模组更新…");
+                    await Sync(source.Token);
+                    Button("Cancel").Content = "取消下载";
+                }
+                result = await Task.Run(() => Library.Inspect(DetectGame(keep)));
+            }
             catch (Exception e) { result = new Library(keep) { Problem = "检测失败。" + e.Message }; }
+            pending = null;
             SetBusy(false);
             Render(result);
             if (message != null && (warning || result.Problem == null)) Status(message, warning);
@@ -262,26 +350,34 @@ namespace MioLauncher
             Get<Border>("MineEdge").BorderBrush = mine ? Teal : Brushes.Transparent;
             Button("Browse").Foreground = mine ? Muted : Teal;
             Button("Mine").Foreground = mine ? Teal : Muted;
-            Get<TextBlock>("Count").Text = mine ? $"已启用 {library.Active} 个" :
+            Get<TextBlock>("Count").Text = library.UpdatesAvailable > 0 ? $"{library.UpdatesAvailable} 个可更新" :
+                mine ? $"已启用 {library.Active} 个" :
                 library.Game && library.Problem == null ? (library.Ready ? "运行前置已就绪" : "安装模组时自动补齐前置") : "Windows  x64";
             rows.Children.Clear();
             foreach (var mod in Catalog.Mods)
             {
                 ModState state = library.States[mod];
-                if (mine && (state == ModState.Missing || state == ModState.External)) continue;
+                bool backups = library.Backups.TryGetValue(mod, out var history) && history.Any(b =>
+                    !library.Versions.TryGetValue(mod, out var active) || b.Version.Version != active.Version);
+                bool update = library.Outdated(mod);
+                if (mine && ((state == ModState.Missing && !backups) || state == ModState.External)) continue;
                 string status = state == ModState.Enabled ? "已启用" : state == ModState.Disabled ? "已停用" :
                     state == ModState.External ? "本地版本" : "未安装";
                 string action = state == ModState.Enabled ? "停用" : state == ModState.Disabled ? "启用" :
                     state == ModState.External ? "查看详情" : "安装";
                 bool editable = state == ModState.External || (library.Game && !library.Running && library.Problem == null);
-                AddRow(mod.Icon, mod.Color, mod.Name, mod.Description, mod.Author, "v" + mod.Version, status,
+                string current = library.Versions.TryGetValue(mod, out var found) ? found.Version : mod.Version;
+                string extra = state == ModState.External ? null : update ? "更新" : backups ? "回退" : null;
+                AddRow(mod.Icon, mod.Color, mod.Name, mod.Description, mod.Author,
+                    state == ModState.External ? "未识别版本" : "v" + current, status,
                     action, editable, mod.Notes, async () =>
                     {
                         if (state == ModState.External) ShowInfo("保留本地版本", "检测到同名目录或其他位置的同 ID 模组。为保护现有安装，启动器不会覆盖或停用它。");
                         else if (state == ModState.Missing) await Install(mod);
                         else if (state == ModState.Disabled && !library.Ready) await Install(mod);
                         else await Toggle(mod, state == ModState.Disabled);
-                    });
+                    }, extra, () => ChooseVersion(mod),
+                    update ? "可更新至 v" + mod.Version : "从本机备份恢复");
             }
             if (mine)
                 foreach (var external in library.External)
@@ -300,11 +396,12 @@ namespace MioLauncher
                 FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center };
 
         void AddRow(string icon, string color, string name, string description, string author, string version,
-            string status, string action, bool editable, string notes, Func<Task> click)
+            string status, string action, bool editable, string notes, Func<Task> click, string extra = null,
+            Func<Task> change = null, string hint = null)
         {
             var grid = new Grid { Margin = new Thickness(18, 0, 18, 0), MinHeight = 69 };
             grid.ColumnDefinitions.Add(new ColumnDefinition());
-            foreach (int width in new[] { 132, 98, 107 }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+            foreach (int width in new[] { 134, 84, 152 }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
             void Place(UIElement child, int column) { Grid.SetColumn(child, column); grid.Children.Add(child); }
             var info = new DockPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 9, 15, 9),
                 ToolTip = description + "\n" + notes };
@@ -318,6 +415,7 @@ namespace MioLauncher
             Place(info, 0);
             var number = Text(version, Muted, 12);
             number.Margin = new Thickness(0, 4, 0, 0);
+            number.ToolTip = version;
             Place(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
                 Children = { Text(author, Ink, 13), number } }, 1);
             var stateText = Text(status, status == "已启用" ? Teal : status == "本地版本" ? Warning : Muted, 12);
@@ -329,12 +427,22 @@ namespace MioLauncher
             }
             else Place(stateText, 2);
             bool add = action == "安装";
-            var button = new Button { Width = 98, Content = add ? Label("Download", action) : (object)action,
+            var button = new Button { Width = extra == null ? 98 : 70,
+                Content = add && extra == null ? Label("Download", action) : (object)action,
                 Background = add ? Pale : Brushes.White, Foreground = add ? Teal : Ink, ToolTip = notes,
                 BorderBrush = add ? Paint("#CCE9E1") : Paint("#D5E0E0"), IsEnabled = editable };
             System.Windows.Automation.AutomationProperties.SetName(button, action + name);
             button.Click += async (_, __) => await click();
-            Place(button, 3);
+            if (extra == null) Place(button, 3);
+            else
+            {
+                var update = new Button { Width = 70, Content = extra, Background = Pale, Foreground = Teal,
+                    BorderBrush = Paint("#B4E2D7"), ToolTip = hint, IsEnabled = editable, Margin = new Thickness(8, 0, 0, 0) };
+                System.Windows.Automation.AutomationProperties.SetName(update, extra + name);
+                update.Click += async (_, __) => await change();
+                Place(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
+                    Children = { button, update } }, 3);
+            }
             rows.Children.Add(new Border { Child = grid, BorderBrush = Paint("#EAF0EF"),
                 BorderThickness = new Thickness(0, 0, 0, 1) });
         }
@@ -398,6 +506,55 @@ namespace MioLauncher
                 }, true);
         }
 
+        async Task ChooseVersion(Mod mod)
+        {
+            var current = library;
+            if (busy || current == null) return;
+            if (!current.Ready || current.LoadProblem != null)
+            {
+                ShowInfo("暂不能切换版本", current.LoadProblem ?? "请先点击「安装前置」，完成后再切换模组版本。");
+                return;
+            }
+            bool installed = current.Versions.TryGetValue(mod, out var prior);
+            var options = new ComboBox { Height = 34, VerticalContentAlignment = VerticalAlignment.Center };
+            if (current.Outdated(mod)) options.Items.Add($"更新至 v{mod.Version}     {new Uri(mod.Url).Host}");
+            if (current.Backups.TryGetValue(mod, out var backups))
+                foreach (var item in backups.Where(x => x.Version.Version != prior?.Version)) options.Items.Add(item);
+            if (options.Items.Count == 0) return;
+            var dialog = new Window { Owner = window, Title = "切换版本", Width = 464, SizeToContent = SizeToContent.Height,
+                FontFamily = window.FontFamily, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ResizeMode = ResizeMode.NoResize, Background = Brushes.White };
+            var layout = new StackPanel { Margin = new Thickness(24) };
+            dialog.Content = layout;
+            layout.Children.Add(Text(mod.Name + (installed ? "  v" + prior.Version : "  未安装"), Ink, 18, true));
+            var title = Text("选择新版或本机备份", Muted, 13);
+            title.Margin = new Thickness(0, 18, 0, 7);
+            layout.Children.Add(title);
+            layout.Children.Add(options);
+            var note = Text((installed ? "切换前会自动备份当前目录，并保留启用或停用状态。" : "将恢复备份中的模组和启用状态。") +
+                "此操作不回退游戏存档或模组设置。\n\n备份保存在游戏目录的 .mio-backups 文件夹。\n" + mod.Notes, Muted, 13);
+            note.TextWrapping = TextWrapping.Wrap;
+            note.Margin = new Thickness(0, 14, 0, 22);
+            layout.Children.Add(note);
+            var cancel = new Button { Content = "取消", Width = 82, IsCancel = true,
+                Style = (Style)view.FindResource("Base"), Margin = new Thickness(0, 0, 10, 0) };
+            var confirm = new Button { Width = 128, Style = (Style)view.FindResource("Action") };
+            options.SelectionChanged += (_, __) => confirm.Content = options.SelectedItem is Backup ? "从备份恢复" : "下载并更新";
+            options.SelectedIndex = 0;
+            confirm.Click += (_, __) => dialog.DialogResult = true;
+            layout.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
+                Children = { cancel, confirm } });
+            choosing = true;
+            try { if (dialog.ShowDialog() != true) return; }
+            finally { choosing = false; }
+            if (options.SelectedItem is Backup backup)
+                await Run("正在核对本地备份…", $"{mod.Name} 已恢复至 v{backup.Version.Version}。",
+                    (_, __) => { Updates.Restore(current, mod, backup); return Task.CompletedTask; });
+            else
+                await Run("正在准备更新…", $"{mod.Name} 已更新至 v{mod.Version}，可点击「回退」恢复旧版。",
+                    (progress, token) => Updates.UpgradeAsync(current, mod, Paths.Check(Cache), progress, token), true);
+        }
+
         async Task Toggle(Mod mod, bool enable)
         {
             var current = library;
@@ -429,7 +586,9 @@ namespace MioLauncher
                 Text = "1   先打开 Steam，退出 MIO。未自动识别时，点击「选择游戏」并选中 mio.exe。\n\n" +
                     "2   在模组库点击「安装」。确认下载清单，等待自动补齐前置。如果弹出微软安装程序，请按提示完成安装。\n\n" +
                     "3   点击「启动游戏」加载已启用的模组。「原版启动」仅本次跳过 MIO Mod Loader。游戏运行时请先退出再调整模组。\n\n" +
-                    "4   已验证的模组可在「已安装」中停用或启用。外部模组仅列出，不改动。F5 重新检测，Esc 取消下载。\n\n" +
+                    "4   启动时自动检查新版，也可按 F5 刷新。网络异常时使用上次清单或内置清单。按 Esc 跳过同步或取消下载。\n\n" +
+                    "5   在「已安装」中停用、启用或更新模组。点「回退」选择本机备份。有新版时，备份也在「更新」的下拉列表里。\n\n" +
+                    "6   升级和回退会在游戏目录的 .mio-backups 下备份模组，保留当前开关状态。存档和 modconfig 不随之回退。外部模组仅列出。\n\n" +
                     "仅支持 Windows x64 的 Steam r21756。保留 Loader / API 2.0.3。若出现版本冲突，请先检查原安装，切勿直接覆盖。\n\n" +
                     string.Join("\n\n", Catalog.Mods.Select(m => m.Name + "    " + m.Author + "\n" + m.Notes)) +
                     "\n\n图标来源   Lucide\n\n" + reader.ReadToEnd(),

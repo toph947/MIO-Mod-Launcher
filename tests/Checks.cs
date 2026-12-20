@@ -50,6 +50,8 @@ namespace MioLauncher
                 new Application();
                 SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
                 Smoke();
+                FeedChecks.Run(Assert);
+                UpdateChecks.Run(Assert, scratch);
                 ProductionStartup();
                 if (args.Length == 3) Integrated(Paths.Check(args[1]), Paths.Check(args[2]));
                 Console.WriteLine($"PASS {checks} checks completed.");
@@ -303,6 +305,7 @@ namespace MioLauncher
             var final = Library.Inspect(root);
             Assert(final.Active == 5 && final.StartInfo(false).WorkingDirectory == root && final.StartInfo(false).Arguments == "",
                 "modded launch targets chosen folder without launching");
+            TestUpgradeAndRollback(root, cache);
             File.WriteAllText(ext, "{\"id\":\"local.other\",\"name\":\"external\",\"main\":\"user.dll\",\"dependencies\":[\"" + Catalog.Teleport.Id + "\"]}");
             Blocked(() => final.Toggle(Catalog.Teleport, false), "protect dependent external mod");
             File.Delete(ext);
@@ -317,6 +320,36 @@ namespace MioLauncher
             File.AppendAllText(binds, "different build");
             Blocked(() => Library.Inspect(root).Plan(Catalog.Mods[0]), "block changed dependency");
             Assert(!Directory.GetDirectories(root, ".mio-stage-*").Any(), "no leftover game stages");
+        }
+
+        static void TestUpgradeAndRollback(string root, string cache)
+        {
+            string oldZip = Path.Combine(Path.GetDirectoryName(cache), "historical", "NativeMapTeleport-0.2.7-beta.1.zip");
+            Assert(File.Exists(oldZip), "historical teleport package available for update test");
+            string extracted = Path.Combine(scratch, "old-teleport");
+            Directory.CreateDirectory(extracted);
+            ZipFile.ExtractToDirectory(oldZip, extracted);
+            string map = Path.Combine(root, "mods", Catalog.Teleport.Folder);
+            File.WriteAllText(Path.Combine(map, "README.md"), "user-edited README");
+            File.Copy(Path.Combine(extracted, Catalog.Teleport.Main), Path.Combine(map, Catalog.Teleport.Main), true);
+            File.Copy(Path.Combine(extracted, "mod.json"), Path.Combine(map, "mod.json"), true);
+            var old = Library.Inspect(root);
+            Assert(old.Versions[Catalog.Teleport].Version == "0.2.7-beta.1", "detect installed historical teleport version");
+            Updates.UpgradeAsync(old, Catalog.Teleport, cache, null, CancellationToken.None).GetAwaiter().GetResult();
+            var upgraded = Library.Inspect(root);
+            Assert(upgraded.Versions[Catalog.Teleport].Version == Catalog.Teleport.Version &&
+                upgraded.Backups[Catalog.Teleport].Any(x => x.Version.Version == "0.2.7-beta.1") &&
+                File.ReadAllText(Path.Combine(map, "README.md")) == "user-edited README",
+                "upgrade backs up historical version and preserves user README");
+            upgraded.Toggle(Catalog.Teleport, false);
+            var disabled = Library.Inspect(root);
+            var backup = disabled.Backups[Catalog.Teleport].First(x => x.Version.Version == "0.2.7-beta.1");
+            Updates.Restore(disabled, Catalog.Teleport, backup);
+            var restored = Library.Inspect(root);
+            Assert(restored.Versions[Catalog.Teleport].Version == "0.2.7-beta.1" &&
+                restored.States[Catalog.Teleport] == ModState.Disabled &&
+                File.ReadAllText(Path.Combine(map, "README.md")) == "user-edited README",
+                "rollback restores version and disabled state while preserving user README");
         }
     }
 }

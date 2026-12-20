@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace MioLauncher
 {
@@ -88,7 +89,7 @@ namespace MioLauncher
             ["mod.json"] = "4DE2BEC02518B67B9342935FAA24022064CB1E2D0AB92856D8A83FE0700217B7"
         };
 
-        public static readonly Mod Teleport = new Mod("原生地图传送", "0.2.8-dev.1", "toph947",
+        internal static readonly Mod TeleportSeed = new Mod("原生地图传送", "0.2.8-dev.1", "toph947",
             "在原生地图锁定已发现的图标，确认后跨区传送。",
             "测试版。按手柄 A、键盘 Enter 或鼠标单击确认。请等保存完成再传送。",
             "MapPin", "#056F67", "local.mio.native-map-teleport", "NativeMapTeleport", "NativeMapTeleport.dll",
@@ -97,9 +98,9 @@ namespace MioLauncher
             "A93E8F16C9973818A88C9C05CD5AA3BE250BA253269BD3738604FD64071860EE",
             "1AD6C6D439764772DC7ACA10929769EB36C734EFDDA54279E11E41758BD3B186");
 
-        public static readonly Mod[] Mods =
+        internal static readonly Mod[] Seeds =
         {
-            Teleport,
+            TeleportSeed,
             new Mod("地面冲刺", "1.1.0", "Brynzananas", "在地面按住滑翔键冲刺，可在设置里调整速度。",
                 "默认速度倍率为 150%。", "Zap", "#A25A17", "io.github.mio-modding.sprint", "Sprint", "Sprint.dll",
                 Community + "Brynzananas/Sprint/1.1.0/",
@@ -127,6 +128,18 @@ namespace MioLauncher
                 "770342DC1EE2F1B9FC978D3F83CC862BBE6B0A0FD44AF8F2CE408767B528E737",
                 "0AD2AE414E4A99B96BA1CE2914F8B869A21E4BCABA4E710827FEE73663B50112")
         };
+        static Feed active;
+        internal static Feed Active => Volatile.Read(ref active) ?? Feed.Bundled;
+        internal static Mod[] Mods => Active.Latest;
+        internal static Mod Teleport => Find(TeleportSeed.Id);
+        internal static bool Activate(Feed next)
+        {
+            var previous = Active;
+            if (!next.CanReplace(previous)) return false;
+            if (next.Revision != previous.Revision) Volatile.Write(ref active, next);
+            return true;
+        }
+
         public static Mod Find(string id) => Mods.FirstOrDefault(x => x.Id == id);
     }
 }

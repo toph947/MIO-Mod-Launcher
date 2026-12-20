@@ -13,7 +13,7 @@ namespace MioLauncher
     // can reach the game directory. Never use an archive-provided name as a path.
     internal sealed class Installer
     {
-        static readonly string[] Documents = { "LICENSE", "LICENSE.md", "LICENSE.txt",
+        internal static readonly string[] Documents = { "LICENSE", "LICENSE.md", "LICENSE.txt",
             "THIRD_PARTY_NOTICES.md", "README.md", "README.en.md", "KNOWN_ISSUES.md",
             "runtime-compatibility.json", "CHANGELOG.md" };
         readonly string cache;
@@ -86,7 +86,7 @@ namespace MioLauncher
             });
         }
 
-        static void Stage(InstallTransaction tx, Asset asset, string zip, CancellationToken token)
+        internal static void Stage(InstallTransaction tx, Asset asset, string zip, CancellationToken token)
         {
             using var source = File.OpenRead(Paths.Check(zip));
             if (source.Length > asset.Limit || !Downloads.Matches(zip, asset.Hash))
