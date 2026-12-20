@@ -100,7 +100,7 @@
       <Image Name="Brand" Width="44" Height="44"/>
       <StackPanel Margin="14,0,0,0">
         <TextBlock FontSize="21" Foreground="White" FontWeight="SemiBold">MIO 模组启动器</TextBlock>
-        <TextBlock FontFamily="Segoe UI" FontSize="12" Foreground="#AED5CF" Margin="1,3,0,0">MEMORIES IN ORBIT   /   v0.2.0-preview.1</TextBlock>
+        <TextBlock FontFamily="Segoe UI" FontSize="12" Foreground="#AED5CF" Margin="1,3,0,0">MEMORIES IN ORBIT   /   v0.2.0-preview.2</TextBlock>
       </StackPanel>
     </StackPanel>
     <Button Name="Help" HorizontalAlignment="Right" Margin="0,0,22,0" BorderBrush="#485CC3B4"

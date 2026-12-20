@@ -8,6 +8,7 @@ using System.Globalization;
 using System.IO;
 using System.Security;
 using System.Text;
+using System.Threading.Tasks;
 using Microsoft.Win32;
 
 namespace MioLauncher
@@ -105,6 +106,57 @@ namespace MioLauncher
                 // 无法确认游戏已经退出时，维持运行状态以阻止后续文件操作。
                 return true;
             }
+        }
+
+        // A failed process query must block writes in Running(), but cannot confirm a launch.
+        internal static int? GameProcessId(string executable)
+        {
+            Process[] processes;
+            try { processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executable)); }
+            catch (Exception ex) when (ex is Win32Exception || ex is InvalidOperationException || IsPathError(ex))
+            {
+                return null;
+            }
+            try
+            {
+                foreach (var process in processes)
+                {
+                    try
+                    {
+                        if (string.Equals(process.MainModule?.FileName, executable, StringComparison.OrdinalIgnoreCase)
+                            && !process.HasExited) return process.Id;
+                    }
+                    catch (Exception ex) when (ex is Win32Exception || ex is InvalidOperationException || IsPathError(ex))
+                    {
+                        // The first process can disappear while Steam is starting its replacement.
+                    }
+                }
+                return null;
+            }
+            finally { foreach (var process in processes) process.Dispose(); }
+        }
+
+        internal static async Task<bool> WaitForGameAsync(Func<int?> sample, Func<int, Task> delay)
+        {
+            // Allow a gap during Steam handoff. Require the same PID for at least 1.25 s.
+            const int interval = 250, limit = 15000;
+            int? previous = null;
+            int stable = 0;
+            for (int elapsed = 0; elapsed <= limit; elapsed += interval)
+            {
+                if (elapsed > 0) await delay(interval).ConfigureAwait(false);
+                int? pid = sample();
+                stable = pid.HasValue && pid == previous ? stable + interval : 0;
+                if (stable >= 1250) return true;
+                previous = pid;
+            }
+            return false;
+        }
+
+        internal static async Task<bool> StartGameAsync(ProcessStartInfo info)
+        {
+            using var process = Process.Start(info) ?? throw new IOException("游戏未能启动。请先打开 Steam。");
+            return await WaitForGameAsync(() => GameProcessId(info.FileName), Task.Delay).ConfigureAwait(false);
         }
 
         private static string? FindInLibrary(string root)

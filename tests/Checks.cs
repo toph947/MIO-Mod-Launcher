@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -37,6 +39,13 @@ namespace MioLauncher
         [STAThread]
         static int Main(string[] args)
         {
+            // Isolated handoff fixture. No window, Steam, game executable or mod code.
+            if (args.Length == 1 && args[0] == "--probe-exit") return 0;
+            if (args.Length == 1 && args[0] == "--probe-running")
+            {
+                for (int i = 0; i < 200 && !File.Exists("probe.stop"); i++) Thread.Sleep(100);
+                return 0;
+            }
             if (args.Length != 1 && args.Length != 3)
             {
                 Console.Error.WriteLine("Checks.exe <test-parent> [<mio.exe> <package-cache>]");
@@ -144,6 +153,7 @@ namespace MioLauncher
             Assert(!((Button)shell.View.FindName("Launch")).IsEnabled &&
                 !((Button)shell.View.FindName("Vanilla")).IsEnabled, "missing game disables launch buttons");
             TestSteam();
+            TestHandoff();
             Rollback();
         }
 
@@ -183,6 +193,51 @@ namespace MioLauncher
             File.WriteAllText(vdf, "libraryfolders { \"bad");
             Assert(Detection.FindInSteam(steam) == null, "truncated VDF");
             Assert(!Library.Inspect(game).Game, "unrecognized game build blocked");
+        }
+
+        static void TestHandoff()
+        {
+            int elapsed = 0;
+            bool Observe(Func<int, int?> pid)
+            {
+                elapsed = 0;
+                return Detection.WaitForGameAsync(() => pid(elapsed), ms =>
+                {
+                    elapsed += ms;
+                    return Task.CompletedTask;
+                }).GetAwaiter().GetResult();
+            }
+            Assert(Observe(_ => 1) && elapsed == 1250, "first game process remains active");
+            Assert(Observe(t => t < 500 ? 1 : t < 3500 ? null : 2) && elapsed == 4750,
+                "Steam replacement after a three-second gap");
+            Assert(Observe(t => t < 1000 ? 1 : 2) && elapsed == 2250, "new PID restarts stability check");
+            Assert(!Observe(t => t < 750 ? 1 : null) && elapsed == 15000, "short process followed by timeout");
+            Assert(!Observe(t => t < 14500 ? null : 2) && elapsed == 15000, "late appearance is not yet stable");
+            Assert(!Observe(_ => null) && elapsed == 15000, "unavailable process info never confirms startup");
+
+            string path = Path.Combine(scratch, "LaunchProbe.exe");
+            ProcessStartInfo Probe(string arg) => new ProcessStartInfo(path, arg)
+                { WorkingDirectory = scratch, UseShellExecute = false, CreateNoWindow = true };
+            bool refused = false;
+            try { Detection.StartGameAsync(Probe("--probe-exit")).GetAwaiter().GetResult(); }
+            catch (System.ComponentModel.Win32Exception) { refused = true; }
+            Assert(refused, "missing executable preserves Process.Start failure");
+            File.Copy(Assembly.GetExecutingAssembly().Location, path);
+            var handoff = Detection.StartGameAsync(Probe("--probe-exit"));
+            Thread.Sleep(1750);
+            using var replacement = Process.Start(Probe("--probe-running"));
+            try
+            {
+                bool confirmed = handoff.GetAwaiter().GetResult();
+                bool sameName = Detection.GameProcessId(Path.Combine(scratch, "other", "LaunchProbe.exe")).HasValue;
+                bool correctPath = Detection.GameProcessId(path) == replacement.Id;
+                Assert(confirmed && correctPath && !sameName, "live process handoff only accepts the selected path");
+            }
+            finally
+            {
+                File.WriteAllText(Path.Combine(scratch, "probe.stop"), "");
+                replacement.WaitForExit();
+            }
         }
 
         static void Rollback()

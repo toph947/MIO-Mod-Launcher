@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -23,7 +22,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("MIO 模组启动器")]
 [assembly: AssemblyProduct("MIO Mod Launcher")]
 [assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyInformationalVersion("0.2.0-preview.1")]
+[assembly: AssemblyInformationalVersion("0.2.0-preview.2")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace MioLauncher
@@ -531,8 +530,8 @@ namespace MioLauncher
             title.Margin = new Thickness(0, 18, 0, 7);
             layout.Children.Add(title);
             layout.Children.Add(options);
-            var note = Text((installed ? "切换前会自动备份当前目录，并保留启用或停用状态。" : "将恢复备份中的模组和启用状态。") +
-                "此操作不回退游戏存档或模组设置。\n\n备份保存在游戏目录的 .mio-backups 文件夹。\n" + mod.Notes, Muted, 13);
+            var note = Text((installed ? "切换前会自动备份当前目录，并保留当前开关和玩家文件。" : "当前目录缺失，将从备份恢复模组、开关状态和玩家文件。") +
+                "游戏存档和游戏目录下的 modconfig 不随之回退。\n\n备份保存在游戏目录的 .mio-backups 文件夹。\n" + mod.Notes, Muted, 13);
             note.TextWrapping = TextWrapping.Wrap;
             note.Margin = new Thickness(0, 14, 0, 22);
             layout.Children.Add(note);
@@ -565,14 +564,14 @@ namespace MioLauncher
         async Task Start(bool vanilla)
         {
             string root = library.Root;
-            await Run("正在检查游戏文件…", vanilla ? "已请求原版启动。" : "已请求带模组启动。", async (_, __) =>
+            bool? detected = null;
+            await Run("正在检查游戏文件并等待 Steam 启动 MIO…", null, async (_, __) =>
             {
                 var info = Library.Inspect(root).StartInfo(vanilla);
-                using var process = Process.Start(info);
-                if (process == null) throw new IOException("游戏未能启动。请先打开 Steam。");
-                await Task.Delay(1200);
-                if (process.HasExited && !Detection.Running()) throw new IOException("游戏进程已退出，请确认 Steam 已启动并检查游戏完整性。");
+                detected = await Detection.StartGameAsync(info);
             });
+            if (detected == false && (library?.Running != true || !Detection.GameProcessId(Path.Combine(root, "mio.exe")).HasValue))
+                Status("已发出启动请求，尚未确认所选目录的 MIO 已启动。请查看 Steam 启动状态。", true);
         }
 
         void ShowInfo(string title, string message) => MessageBox.Show(window, message, title,
@@ -588,7 +587,7 @@ namespace MioLauncher
                     "3   点击「启动游戏」加载已启用的模组。「原版启动」仅本次跳过 MIO Mod Loader。游戏运行时请先退出再调整模组。\n\n" +
                     "4   启动时自动检查新版，也可按 F5 刷新。网络异常时使用上次清单或内置清单。按 Esc 跳过同步或取消下载。\n\n" +
                     "5   在「已安装」中停用、启用或更新模组。点「回退」选择本机备份。有新版时，备份也在「更新」的下拉列表里。\n\n" +
-                    "6   升级和回退会在游戏目录的 .mio-backups 下备份模组，保留当前开关状态。存档和 modconfig 不随之回退。外部模组仅列出。\n\n" +
+                    "6   升级和回退会先备份当前模组，保留当前开关和玩家文件。目录缺失时从 .mio-backups 恢复备份状态。存档和 modconfig 不随之回退。\n\n" +
                     "仅支持 Windows x64 的 Steam r21756。保留 Loader / API 2.0.3。若出现版本冲突，请先检查原安装，切勿直接覆盖。\n\n" +
                     string.Join("\n\n", Catalog.Mods.Select(m => m.Name + "    " + m.Author + "\n" + m.Notes)) +
                     "\n\n图标来源   Lucide\n\n" + reader.ReadToEnd(),
