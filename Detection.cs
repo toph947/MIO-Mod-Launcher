@@ -111,7 +111,8 @@ namespace MioLauncher
         {
             string steamApps = Path.Combine(root, "steamapps");
             var manifest = ReadKeyValues(Path.Combine(steamApps, GameManifest), "AppState");
-            if (manifest == null || !manifest.TryGetValue("installdir", out object value) || value is not string directory)
+            if (manifest == null || !manifest.TryGetValue("appid", out object appId) || appId as string != "1672810" ||
+                !manifest.TryGetValue("installdir", out object value) || value is not string directory)
                 return null;
 
             if (string.IsNullOrWhiteSpace(directory) || directory.EndsWith(".", StringComparison.Ordinal) ||

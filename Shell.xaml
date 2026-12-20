@@ -1,0 +1,174 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="#F4F7F7" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+      TextElement.FontFamily="Microsoft YaHei UI, Segoe UI" TextElement.FontSize="13"
+      TextElement.Foreground="#1B353B">
+  <Grid.Resources>
+    <Style TargetType="Button" x:Key="Base">
+      <Setter Property="Height" Value="34"/>
+      <Setter Property="Padding" Value="13,0"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="#314F56"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#D2DFDF"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border CornerRadius="7" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                    Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" x:Name="Frame">
+              <Grid>
+                <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Frame" Property="BorderBrush" Value="#29A08D"/>
+                <Setter TargetName="Frame" Property="Opacity" Value="0.88"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Frame" Property="BorderBrush" Value="#31A0CE"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Frame" Property="Opacity" Value="0.68"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value="0.51"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="Button" BasedOn="{StaticResource Base}"/>
+    <Style TargetType="Button" x:Key="Link" BasedOn="{StaticResource Base}">
+      <Setter Property="Foreground" Value="#096F65"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Padding" Value="8,0"/>
+    </Style>
+    <Style TargetType="Button" x:Key="Action" BasedOn="{StaticResource Base}">
+      <Setter Property="Background" Value="#097268"/>
+      <Setter Property="BorderBrush" Value="#097268"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style TargetType="Button" x:Key="Tab" BasedOn="{StaticResource Link}">
+      <Setter Property="Height" Value="44"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="15"/>
+    </Style>
+  </Grid.Resources>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="84"/>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="54"/>
+    <RowDefinition/>
+    <RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <Grid ClipToBounds="True">
+    <Grid.Background>
+      <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.35">
+        <GradientStop Color="#102C37" Offset="0"/>
+        <GradientStop Color="#105056" Offset="0.77"/>
+        <GradientStop Color="#15474B" Offset="1"/>
+      </LinearGradientBrush>
+    </Grid.Background>
+    <Canvas HorizontalAlignment="Right" Width="512" IsHitTestVisible="False">
+      <Path Stroke="#3772A49F" StrokeThickness="1" Data="M-75 95 C100 80 125 -20 390 -17 M40 108 C260 -10 330 100 520 -80"/>
+      <Ellipse Width="336" Height="122" Stroke="#4868B7AA" Canvas.Left="92" Canvas.Top="-7" RenderTransformOrigin="0.5,0.5">
+        <Ellipse.RenderTransform><RotateTransform Angle="-17"/></Ellipse.RenderTransform>
+      </Ellipse>
+      <Ellipse Width="247" Height="86" Stroke="#4C76CEC1" Canvas.Left="158" Canvas.Top="3" RenderTransformOrigin="0.5,0.5">
+        <Ellipse.RenderTransform><RotateTransform Angle="-17"/></Ellipse.RenderTransform>
+      </Ellipse>
+      <Ellipse Width="100" Height="100" Stroke="#6084E1C3" Canvas.Left="238" Canvas.Top="13">
+        <Ellipse.Fill>
+          <RadialGradientBrush Center="0.7,0.9" RadiusX="0.91" RadiusY="0.95">
+            <GradientStop Color="#054556" Offset="0"/>
+            <GradientStop Color="#15545D" Offset="0.72"/>
+            <GradientStop Color="#398678" Offset="0.96"/>
+            <GradientStop Color="#73B8A7" Offset="1"/>
+          </RadialGradientBrush>
+        </Ellipse.Fill>
+      </Ellipse>
+      <Path Stroke="#65ADE3D4" StrokeThickness="1" Data="M173 87 Q280 72 353 21"/>
+      <Ellipse Width="6" Height="6" Fill="#F5D7A4" Canvas.Left="315" Canvas.Top="40"/>
+      <Ellipse Width="4" Height="4" Fill="#A4EDD8" Canvas.Left="189" Canvas.Top="26"/>
+      <Ellipse Width="2" Height="2" Fill="#72CEB4" Canvas.Left="84" Canvas.Top="45"/>
+      <Ellipse Width="2" Height="2" Fill="#D4E8DC" Canvas.Left="132" Canvas.Top="64"/>
+      <Ellipse Width="2" Height="2" Fill="#72CEB4" Canvas.Left="372" Canvas.Top="56"/>
+    </Canvas>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="26,0">
+      <Image Name="Brand" Width="44" Height="44"/>
+      <StackPanel Margin="14,0,0,0">
+        <TextBlock FontSize="21" Foreground="White" FontWeight="SemiBold">MIO 模组启动器</TextBlock>
+        <TextBlock FontFamily="Segoe UI" FontSize="12" Foreground="#AED5CF" Margin="1,3,0,0">MEMORIES IN ORBIT   /   v0.1.0</TextBlock>
+      </StackPanel>
+    </StackPanel>
+    <Button Name="Help" HorizontalAlignment="Right" Margin="0,0,22,0" BorderBrush="#485CC3B4"
+            Background="#68112E38" Foreground="#DBF5F0" Content="使用说明"/>
+  </Grid>
+  <Border Grid.Row="1" BorderBrush="#DDE7E6" BorderThickness="0,0,0,1" Background="White" Padding="26,12">
+    <Grid>
+      <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="33"/></Grid.RowDefinitions>
+      <DockPanel LastChildFill="True">
+        <Button DockPanel.Dock="Right" Name="Refresh" Width="36" Padding="0" Margin="8,0,0,0" ToolTip="重新检测（F5）"
+                AutomationProperties.Name="重新检测"/>
+        <Button DockPanel.Dock="Right" Name="Locate" Content="选择游戏"/>
+        <Image Name="Drive" Width="17" Height="17" Margin="0,0,9,0"/>
+        <TextBlock Name="Location" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,14,0"/>
+      </DockPanel>
+      <DockPanel Grid.Row="1" Margin="0,4,0,0">
+        <Button DockPanel.Dock="Right" Name="Prepare" Height="29" Style="{StaticResource Link}">安装前置</Button>
+        <Image Name="Health" Width="17" Height="17" Margin="0,0,9,0"/>
+        <TextBlock Name="Dependencies" Foreground="#556970" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+    </Grid>
+  </Border>
+  <Grid Grid.Row="2" Margin="18,0,25,0">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+      <Border Name="BrowseEdge" BorderThickness="0,0,0,3">
+        <Button Name="Browse" Style="{StaticResource Tab}" Content="模组库"/>
+      </Border>
+      <Border Name="MineEdge" Margin="14,0,0,0" BorderThickness="0,0,0,3">
+        <Button Name="Mine" Style="{StaticResource Tab}" Content="已安装"/>
+      </Border>
+    </StackPanel>
+    <TextBlock Name="Count" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="#586F75" Margin="0,4,0,0"/>
+  </Grid>
+  <Border Grid.Row="3" Margin="22,0,22,16" CornerRadius="10" Background="White" BorderBrush="#DFE8E8" BorderThickness="1">
+    <Grid>
+      <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition/></Grid.RowDefinitions>
+      <Border Name="ListHeader" Background="#EDF3F3" CornerRadius="10,10,0,0" Padding="18,0,18,0" TextElement.FontSize="12" TextElement.Foreground="#597176">
+        <Grid VerticalAlignment="Center">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition/><ColumnDefinition Width="132"/><ColumnDefinition Width="98"/><ColumnDefinition Width="107"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="模组"/>
+          <TextBlock Grid.Column="1" Text="作者与版本"/>
+          <TextBlock Grid.Column="2" Text="状态"/>
+          <TextBlock Grid.Column="3" Text="操作" HorizontalAlignment="Center"/>
+        </Grid>
+      </Border>
+      <ScrollViewer Name="Scroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Name="Rows"/>
+      </ScrollViewer>
+      <StackPanel Grid.Row="1" Name="Empty" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <Image Name="EmptyIcon" Height="32" Width="32"/>
+        <TextBlock Text="还没有安装模组" HorizontalAlignment="Center" Margin="0,12" FontWeight="SemiBold"/>
+        <Button Name="Explore" Style="{StaticResource Link}" Content="去模组库看看"/>
+      </StackPanel>
+    </Grid>
+  </Border>
+  <Border Grid.Row="4" BorderBrush="#DFE8E8" BorderThickness="0,1,0,0" Background="White">
+    <Grid>
+      <ProgressBar Name="Progress" Height="3" IsIndeterminate="True" VerticalAlignment="Top" Foreground="#28AC95" Visibility="Hidden"/>
+      <DockPanel Margin="24,16">
+        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+          <Button Name="Cancel" Visibility="Collapsed" Height="38" Content="取消下载" Margin="0,0,10,0"/>
+          <Button Name="Vanilla" Height="41" Width="116" Content="原版启动" ToolTip="仅本次跳过 MIO Mod Loader，不卸载模组。"/>
+          <Button Name="Launch" Height="41" Width="148" Style="{StaticResource Action}" Margin="10,0,0,0" Content="启动游戏"/>
+        </StackPanel>
+        <TextBlock Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,2,18,2" Foreground="#465E65"/>
+      </DockPanel>
+    </Grid>
+  </Border>
+</Grid>
