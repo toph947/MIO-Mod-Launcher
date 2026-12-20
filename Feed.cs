@@ -85,7 +85,7 @@ namespace MioLauncher
                 AutomaticDecompression = DecompressionMethods.None
             };
             using var client = new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("MIO-Mod-Launcher/0.2.0-preview.2");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MIO-Mod-Launcher/0.2.0");
 
             try
             {

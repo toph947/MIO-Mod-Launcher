@@ -2,7 +2,7 @@
 
 在一个窗口里给《MIO: Memories in Orbit》安装模组、补齐前置、切换模组开关和启动游戏。此项目由玩家维护，与游戏开发商及发行商无关。
 
-**[下载启动器 v0.2.0-preview.2](https://github.com/toph947/MIO-Mod-Launcher/releases/download/v0.2.0-preview.2/MioModLauncher.exe)** · [发布页与 SHA256SUMS](https://github.com/toph947/MIO-Mod-Launcher/releases/tag/v0.2.0-preview.2) · Windows x64 · 适配 Steam 版 `r21756`（Build `22054367`）
+**[下载启动器 v0.2.0](https://github.com/toph947/MIO-Mod-Launcher/releases/download/v0.2.0/MioModLauncher.exe)** · [发布页与 SHA256SUMS](https://github.com/toph947/MIO-Mod-Launcher/releases/tag/v0.2.0) · Windows x64 · 适配 Steam 版 `r21756`（Build `22054367`）
 
 想安装[原生地图传送](https://github.com/toph947/NativeMapTeleport)？只需下载上面的 EXE。打开启动器，在「原生地图传送」这一行点 **安装**，确认下载清单。安装完成后点 **启动游戏**。不用另外下载传送 ZIP。
 
@@ -28,6 +28,12 @@
 | [战斗调整](https://thunderstore.io/c/mio-memories-in-orbit/p/Etacam/CombatTweaks/) | 0.0.5 | 默认关闭所有选项，进入游戏的模组菜单开启。 |
 
 打开启动器或按 **F5** 会从 GitHub 的[远程清单](catalog/v1.json)检查版本。清单只允许追加更高版本，并校验已发布历史。发现更新时由玩家决定是否安装。同步失败会继续使用内置或上次保存的清单，未成功保存的新版本不会进入安装列表。更换启动器版本时，请退出旧版并下载新版 EXE。
+
+## 联网和隐私
+
+打开启动器或手动刷新时，启动器通过 HTTPS 读取 GitHub 上的版本清单。确认安装或更新后，启动器会按需从 GitHub、Thunderstore 或微软下载缺少的文件。启用、停用和本地回退无需联网。启动器不会自动替换自身。
+
+下载服务器会接收到常规请求信息，包括 IP 地址、请求的文件路径和启动器版本。启动器不会上传存档、游戏路径、模组列表或日志，不需要登录 Nexus Mods。源码和说明使用了 AI 编程助手生成的内容。
 
 ## 兼容性与恢复
 

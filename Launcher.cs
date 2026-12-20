@@ -22,7 +22,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("MIO 模组启动器")]
 [assembly: AssemblyProduct("MIO Mod Launcher")]
 [assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyInformationalVersion("0.2.0-preview.2")]
+[assembly: AssemblyInformationalVersion("0.2.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace MioLauncher
